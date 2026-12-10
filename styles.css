@@ -1,0 +1,134 @@
+/* A map replaces its list in place. No frame: it reads as part of the note. */
+.niltavi-mindmap {
+  --nm-accent: var(--interactive-accent);
+  --nm-line: color-mix(in srgb, var(--nm-accent) 45%, var(--background-modifier-border));
+  --nm-soft: color-mix(in srgb, var(--nm-accent) 10%, var(--background-primary));
+  --nm-hover: var(--background-modifier-hover);
+  position: relative;
+  padding-block: 4px;
+}
+/* The hover icon that switches a list to a map. */
+.nm-hover-toggle {
+  position: absolute;
+  z-index: var(--layer-cover, 5);
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  display: none;
+  color: var(--text-faint);
+}
+.nm-hover-toggle.is-visible { display: flex; }
+.nm-hover-toggle:hover { color: var(--text-muted); }
+.nm-hover-toggle svg { width: 16px; height: 16px; }
+
+/* The heading-titled root of a one-level list is a label, not an item. */
+.niltavi-mindmap .nm-title { cursor: default; }
+
+/* Shared node reset: Obsidian styles every button, nodes should read as text. */
+.niltavi-mindmap .nm-node {
+  appearance: none;
+  display: inline-block;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 4px;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-normal);
+  font: inherit;
+  line-height: inherit;
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: default;
+}
+.niltavi-mindmap .nm-node[hidden] { display: none; }
+.niltavi-mindmap .nm-node.nm-empty { color: var(--text-faint); }
+.niltavi-mindmap .nm-node:focus { outline: none; }
+.niltavi-mindmap .nm-node:focus-visible,
+.niltavi-mindmap .nm-node:focus { box-shadow: 0 0 0 2px var(--nm-accent); }
+.niltavi-mindmap .nm-node.nm-input {
+  field-sizing: content;
+  min-width: 4em;
+  max-width: 100%;
+  outline: none;
+  cursor: text;
+}
+.niltavi-mindmap .nm-node[data-nm-drop="inside"] { box-shadow: 0 0 0 2px var(--nm-accent); }
+.niltavi-mindmap .nm-node[data-nm-drop="before"] { box-shadow: 0 -2px var(--nm-accent); }
+.niltavi-mindmap .nm-node[data-nm-drop="after"] { box-shadow: 0 2px var(--nm-accent); }
+
+/* Mind map: tree laid out with flexbox, branches drawn as curves in an SVG behind the nodes. */
+.niltavi-mindmap .nm-viewport {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.niltavi-mindmap .nm-canvas {
+  position: relative;
+  width: max-content;
+}
+.niltavi-mindmap .nm-links {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.niltavi-mindmap .nm-links path {
+  fill: none;
+  stroke: var(--nm-line);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.niltavi-mindmap ul {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  width: max-content;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.niltavi-mindmap ul::before,
+.niltavi-mindmap li::before,
+.niltavi-mindmap li::after { content: none; display: none; }
+.niltavi-mindmap li {
+  display: flex;
+  align-items: center;
+  gap: 40px;
+  margin: 0;
+  padding: 4px 0;
+}
+.niltavi-mindmap li::marker { content: ""; }
+.niltavi-mindmap li > .list-bullet,
+.niltavi-mindmap li > .list-collapse-indicator { display: none; }
+.niltavi-mindmap .nm-node {
+  position: relative;
+  z-index: 1;
+  max-width: 220px;
+  padding: 3px 6px;
+  font-size: var(--font-ui-small);
+  line-height: 1.45;
+}
+.niltavi-mindmap .nm-node:hover { background: var(--nm-hover); }
+.niltavi-mindmap .nm-node[data-depth="0"] {
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--nm-accent);
+  color: var(--text-on-accent);
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+}
+.niltavi-mindmap .nm-node[data-depth="0"]:focus { box-shadow: 0 0 0 2px var(--background-primary), 0 0 0 4px var(--nm-accent); }
+.niltavi-mindmap .nm-node[data-depth="1"] {
+  padding: 5px 12px;
+  border-radius: 6px;
+  background: var(--nm-soft);
+  font-weight: 500;
+}
+.niltavi-mindmap .nm-node[data-depth="1"]:hover { background: color-mix(in srgb, var(--nm-accent) 16%, var(--background-primary)); }
+.niltavi-mindmap .nm-node.nm-input { background: var(--background-primary); box-shadow: 0 0 0 2px var(--nm-accent); }
+.niltavi-mindmap .nm-node.nm-input[data-depth="0"] { color: var(--text-normal); }
+
+.niltavi-mindmap .nm-message { margin: 0; color: var(--text-muted); }
