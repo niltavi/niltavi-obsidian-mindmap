@@ -1,3 +1,5 @@
+import { getLanguage } from "obsidian";
+
 const en = {
   "command.toggle": "Toggle mind map for the current list",
   "menu.showMap": "Show as mind map",
@@ -77,7 +79,7 @@ const zhTW: Record<Key, string> = {
 
 /** Obsidian's interface language; English unless a translation exists. */
 function strings(): Record<Key, string> {
-  const language = (window.localStorage.getItem("language") ?? "en").toLowerCase();
+  const language = getLanguage().toLowerCase();
   if (language === "zh-tw" || language === "zh-hk") return zhTW;
   if (language.startsWith("zh")) return zh;
   return en;

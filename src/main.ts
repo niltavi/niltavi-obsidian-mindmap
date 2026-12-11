@@ -1,10 +1,15 @@
-import { App, Menu, Notice, Plugin, PluginSettingTab, Setting, editorInfoField, editorLivePreviewField, setIcon } from "obsidian";
+import { App, Menu, Notice, Plugin, PluginSettingTab, SettingDefinitionItem, editorInfoField, editorLivePreviewField, setIcon } from "obsidian";
 import { EditorState, StateEffect, StateField, Text } from "@codemirror/state";
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, WidgetType } from "@codemirror/view";
 import { Drop, Node as ListNode, NodeLocation, Relation, insert, move, normalize, parse, remove, rename } from "./model";
 import { t, translateError } from "./i18n";
 
 type Indent = "obsidian" | "tab" | "2" | "4";
+
+/** A fragment in the element's own window, for building an element before it is placed. */
+function detached(near: Node): DocumentFragment {
+  return (near.ownerDocument ?? activeDocument).createDocumentFragment();
+}
 
 interface Settings {
   hoverIcon: boolean;
@@ -131,8 +136,7 @@ const hoverToggle = ViewPlugin.fromClass(class {
   private cleanup: (() => void)[] = [];
 
   constructor(private view: EditorView) {
-    const button = this.button = view.dom.ownerDocument.createElement("div");
-    button.className = "nm-hover-toggle clickable-icon";
+    const button = this.button = detached(view.dom).createDiv({ cls: "nm-hover-toggle clickable-icon" });
     button.addEventListener("mousedown", event => {
       event.preventDefault();
       event.stopPropagation();
@@ -220,7 +224,7 @@ class MapWidget extends WidgetType {
   }
 
   toDOM(view: EditorView) {
-    const host = view.dom.ownerDocument.createElement("div");
+    const host = detached(view.dom).createDiv();
     new MapController(host, view, this.source, this.title);
     return host;
   }
@@ -277,27 +281,39 @@ class MindmapSettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
-  display() {
-    const { containerEl } = this;
-    containerEl.empty();
-    const toggleSetting = (key: "hoverIcon" | "titleRoot" | "animate") =>
-      new Setting(containerEl)
-        .setName(t(`settings.${key}.name`))
-        .setDesc(t(`settings.${key}.desc`))
-        .addToggle(toggle => toggle.setValue(settings[key]).onChange(value => this.plugin.update({ [key]: value })));
-    toggleSetting("hoverIcon");
-    toggleSetting("titleRoot");
-    toggleSetting("animate");
-    new Setting(containerEl)
-      .setName(t("settings.indent.name"))
-      .setDesc(t("settings.indent.desc"))
-      .addDropdown(dropdown => dropdown
-        .addOption("obsidian", t("settings.indent.obsidian"))
-        .addOption("tab", t("settings.indent.tab"))
-        .addOption("2", t("settings.indent.spaces2"))
-        .addOption("4", t("settings.indent.spaces4"))
-        .setValue(settings.indent)
-        .onChange(value => this.plugin.update({ indent: value as Indent })));
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    const toggle = (key: "hoverIcon" | "titleRoot" | "animate"): SettingDefinitionItem => ({
+      name: t(`settings.${key}.name`),
+      desc: t(`settings.${key}.desc`),
+      control: { type: "toggle", key }
+    });
+    return [
+      toggle("hoverIcon"),
+      toggle("titleRoot"),
+      toggle("animate"),
+      {
+        name: t("settings.indent.name"),
+        desc: t("settings.indent.desc"),
+        control: {
+          type: "dropdown",
+          key: "indent",
+          options: {
+            obsidian: t("settings.indent.obsidian"),
+            tab: t("settings.indent.tab"),
+            "2": t("settings.indent.spaces2"),
+            "4": t("settings.indent.spaces4")
+          }
+        }
+      }
+    ];
+  }
+
+  getControlValue(key: string) {
+    return settings[key as keyof Settings];
+  }
+
+  setControlValue(key: string, value: unknown) {
+    return this.plugin.update({ [key]: value } as Partial<Settings>);
   }
 }
 
@@ -726,9 +742,8 @@ class MapController {
     if (!label?.isConnected || label.hidden || !cursor.edit) return;
     this.select(cursor.line);
     label.hidden = true;
-    const input = this.input = label.ownerDocument.createElement("input");
+    const input = this.input = detached(label).createEl("input", { cls: "nm-node nm-input" });
     this.editing = cursor;
-    input.className = "nm-node nm-input";
     input.value = cursor.edit.value;
     if (label.dataset.depth) input.dataset.depth = label.dataset.depth;
     label.after(input);
@@ -750,7 +765,7 @@ class MapController {
   private inputKey(event: KeyboardEvent) {
     // Keep text editing and IME keystrokes inside the input, away from CodeMirror.
     event.stopPropagation();
-    if (event.isComposing || event.keyCode === 229 || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.isComposing || event.key === "Process" || event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === "Escape") {
       event.preventDefault();
       this.finishEdit(false, true);
