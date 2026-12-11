@@ -6,11 +6,6 @@ import { t, translateError } from "./i18n";
 
 type Indent = "obsidian" | "tab" | "2" | "4";
 
-/** A fragment in the element's own window, for building an element before it is placed. */
-function detached(near: Node): DocumentFragment {
-  return (near.ownerDocument ?? activeDocument).createDocumentFragment();
-}
-
 interface Settings {
   hoverIcon: boolean;
   titleRoot: boolean;
@@ -136,7 +131,7 @@ const hoverToggle = ViewPlugin.fromClass(class {
   private cleanup: (() => void)[] = [];
 
   constructor(private view: EditorView) {
-    const button = this.button = detached(view.dom).createDiv({ cls: "nm-hover-toggle clickable-icon" });
+    const button = this.button = view.dom.createDiv({ cls: "nm-hover-toggle clickable-icon" });
     button.addEventListener("mousedown", event => {
       event.preventDefault();
       event.stopPropagation();
@@ -146,7 +141,6 @@ const hoverToggle = ViewPlugin.fromClass(class {
       if ("map" in target) target.map.showList();
       else toggle(view, target.list, 0);
     });
-    view.dom.appendChild(button);
     // Listen on the editor itself: CodeMirror does not pass on events from inside a map.
     const listen = <K extends keyof HTMLElementEventMap>(element: HTMLElement, type: K, run: (event: HTMLElementEventMap[K]) => void) => {
       element.addEventListener(type, run);
@@ -224,7 +218,8 @@ class MapWidget extends WidgetType {
   }
 
   toDOM(view: EditorView) {
-    const host = detached(view.dom).createDiv();
+    // Built in the editor's own window (it may be a popout); CodeMirror moves it into place.
+    const host = view.dom.ownerDocument.body.createDiv();
     new MapController(host, view, this.source, this.title);
     return host;
   }
@@ -313,7 +308,7 @@ class MindmapSettingTab extends PluginSettingTab {
   }
 
   setControlValue(key: string, value: unknown) {
-    return this.plugin.update({ [key]: value } as Partial<Settings>);
+    return this.plugin.update({ [key]: value });
   }
 }
 
@@ -742,7 +737,7 @@ class MapController {
     if (!label?.isConnected || label.hidden || !cursor.edit) return;
     this.select(cursor.line);
     label.hidden = true;
-    const input = this.input = detached(label).createEl("input", { cls: "nm-node nm-input" });
+    const input = this.input = label.parentElement!.createEl("input", { cls: "nm-node nm-input" });
     this.editing = cursor;
     input.value = cursor.edit.value;
     if (label.dataset.depth) input.dataset.depth = label.dataset.depth;
