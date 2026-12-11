@@ -21,8 +21,6 @@ The note keeps the plain Markdown list. Edit the map with the keyboard or by dra
   <img src="docs/assets/screenshots/demo-en.gif" alt="Hover a list, click the icon, and the list becomes a mind map; Tab and Enter add ideas that are written back to the list" />
 </picture>
 
-![The same plan shown in place as a mind map, rooted at the "Weekend in Kyoto" heading](docs/assets/screenshots/map-en.png)
-
 <br />
 
 <div>

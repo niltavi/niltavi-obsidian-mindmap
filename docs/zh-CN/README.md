@@ -21,8 +21,6 @@
   <img src="../assets/screenshots/demo-en.gif" alt="悬停列表、点图标，列表变成思维导图；用 Tab 和 Enter 添加的想法会写回列表" />
 </picture>
 
-![同一份行程原地显示成思维导图，根节点是「Weekend in Kyoto」小标题](../assets/screenshots/map-en.png)
-
 <br />
 
 <div>
