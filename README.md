@@ -1,5 +1,10 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/icon/icon-dark.svg" />
+  <img src="docs/assets/icon/icon-light.svg" width="96" height="96" alt="" />
+</picture>
+
 # Niltavi Mindmap
 
 *Any list in your notes is a mind map, one click away.*

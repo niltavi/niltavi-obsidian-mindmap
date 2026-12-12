@@ -1,5 +1,10 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/icon/icon-dark.svg" />
+  <img src="../assets/icon/icon-light.svg" width="96" height="96" alt="" />
+</picture>
+
 # Niltavi Mindmap
 
 *笔记里的每个列表，点一下就是思维导图。*
