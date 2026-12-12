@@ -16,7 +16,7 @@
 
 *Any list in your notes is a mind map, one click away.*
 
-[Getting started](docs/en/getting-started.md) · [简体中文](docs/zh-CN/README.md)
+[Install](https://community.obsidian.md/plugins/niltavi-mindmap) · [Getting started](docs/en/getting-started.md) · [简体中文](docs/zh-CN/README.md)
 
 </div>
 

@@ -16,7 +16,7 @@
 
 *笔记里的每个列表，点一下就是思维导图。*
 
-[开始使用](getting-started.md) · [English](../../README.md)
+[安装](https://community.obsidian.md/plugins/niltavi-mindmap) · [开始使用](getting-started.md) · [English](../../README.md)
 
 </div>
 
