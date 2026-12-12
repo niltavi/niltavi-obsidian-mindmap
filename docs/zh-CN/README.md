@@ -1,14 +1,18 @@
 <div align="center">
 
+<p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/icon/icon-dark.svg" />
   <img src="../assets/icon/icon-light.svg" width="96" height="96" alt="" />
 </picture>
+</p>
 
+<p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/icon/title-dark.svg" />
   <img src="../assets/icon/title-light.svg" width="240" height="32" alt="Niltavi Mindmap" />
 </picture>
+</p>
 
 *笔记里的每个列表，点一下就是思维导图。*
 
