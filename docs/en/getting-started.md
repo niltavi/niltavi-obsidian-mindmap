@@ -33,6 +33,10 @@ Empty drafts are discarded. Drag to a node's center to move a branch inside it, 
 
 Map edits write indentation as Obsidian's editor settings say: a tab per level, or spaces when **Indent using tabs** is off. A list with mixed indentation is evened out the first time the map changes it.
 
+## Copy and export
+
+Right-click a map and choose **Copy as image** to copy it as a PNG, or **Export image** to save it with the note's attachments, named after the note and the map's root. The format, scale, and background are in the settings.
+
 ## Settings
 
 Under **Settings → Niltavi Mindmap**:
@@ -41,5 +45,8 @@ Under **Settings → Niltavi Mindmap**:
 - **Heading as root**: add a heading-titled root to lists with more than one top-level item.
 - **Animate changes**: move nodes smoothly when the map changes.
 - **Indentation**: follow the editor settings (default), or always use a tab, 2 spaces, or 4 spaces.
+- **Export format**: PNG (default) or SVG for **Export image**.
+- **Image scale**: 1×, 2× (default), or 3× for PNG images.
+- **Image background**: fill images with the theme's page color (default), or leave them transparent.
 
 The interface is in English, Simplified Chinese, or Traditional Chinese, following Obsidian's language.

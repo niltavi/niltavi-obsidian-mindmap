@@ -1,8 +1,9 @@
-import { App, MarkdownRenderChild, Menu, Notice, Plugin, PluginSettingTab, SettingDefinitionItem, editorInfoField, editorLivePreviewField, setIcon } from "obsidian";
+import { App, MarkdownRenderChild, Menu, Notice, Plugin, TFile, PluginSettingTab, SettingDefinitionItem, editorInfoField, editorLivePreviewField, setIcon } from "obsidian";
 import { EditorState, StateEffect, StateField, Text } from "@codemirror/state";
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, WidgetType } from "@codemirror/view";
 import { Drop, Node as ListNode, NodeLocation, Relation, insert, move, normalize, parse, remove, rename } from "./model";
 import { t, translateError } from "./i18n";
+import { mapPng, mapSvg } from "./image";
 
 type Indent = "obsidian" | "tab" | "2" | "4";
 
@@ -11,12 +12,20 @@ interface Settings {
   titleRoot: boolean;
   animate: boolean;
   indent: Indent;
+  imageFormat: "png" | "svg";
+  imageScale: "1" | "2" | "3";
+  imageBackground: boolean;
 }
 
-const DEFAULT_SETTINGS: Settings = { hoverIcon: true, titleRoot: true, animate: true, indent: "obsidian" };
+const DEFAULT_SETTINGS: Settings = {
+  hoverIcon: true, titleRoot: true, animate: true, indent: "obsidian", imageFormat: "png", imageScale: "2", imageBackground: true
+};
 
 /** The plugin's settings, read by every editor and map. */
 const settings: Settings = { ...DEFAULT_SETTINGS };
+
+/** The app, for saving exported images into the vault. */
+let vaultApp: App | undefined;
 
 /** Every map on screen, so a settings change can redraw them. */
 const liveMaps = new Set<MapController>();
@@ -244,6 +253,7 @@ class MapWidget extends WidgetType {
 
 export default class MindmapPlugin extends Plugin {
   async onload() {
+    vaultApp = this.app;
     Object.assign(settings, DEFAULT_SETTINGS, await this.loadData());
     this.addSettingTab(new MindmapSettingTab(this.app, this));
     this.registerEditorExtension([mapsField, hoverToggle]);
@@ -256,7 +266,7 @@ export default class MindmapPlugin extends Plugin {
       const range = listAt(doc, info.lineStart + 1);
       if (!range || range.firstLine !== info.lineStart + 1 || doc.lineAt(range.to).number !== info.lineEnd + 1) return;
       const file = context.sourcePath.split("/").pop()?.replace(/\.md$/, "") ?? "";
-      context.addChild(new ReadingMap(element, list as HTMLElement, range.source, headingAbove(doc, range.firstLine) || file));
+      context.addChild(new ReadingMap(element, list as HTMLElement, range.source, headingAbove(doc, range.firstLine) || file, context.sourcePath));
     });
 
     this.addCommand({
@@ -294,7 +304,7 @@ class ReadingMap extends MarkdownRenderChild {
   private button?: HTMLElement;
   private links?: ResizeObserver;
 
-  constructor(containerEl: HTMLElement, private list: HTMLElement, private source: string, private title: string) {
+  constructor(containerEl: HTMLElement, private list: HTMLElement, private source: string, private title: string, private sourcePath: string) {
     super(containerEl);
   }
 
@@ -310,9 +320,11 @@ class ReadingMap extends MarkdownRenderChild {
     this.containerEl.addEventListener("contextmenu", event => {
       event.preventDefault();
       event.stopPropagation();
-      const shown = Boolean(this.map);
-      new Menu().addItem(item => item.setTitle(t(shown ? "menu.showList" : "menu.showMap"))
-        .setIcon(shown ? "list" : "git-fork").onClick(() => this.toggle())).showAtMouseEvent(event);
+      const map = this.map;
+      const menu = new Menu().addItem(item => item.setTitle(t(map ? "menu.showList" : "menu.showMap"))
+        .setIcon(map ? "list" : "git-fork").onClick(() => this.toggle()));
+      if (map) addImageItems(menu, map, this.sourcePath);
+      menu.showAtMouseEvent(event);
     });
     this.refresh();
   }
@@ -428,7 +440,7 @@ class MindmapSettingTab extends PluginSettingTab {
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
-    const toggle = (key: "hoverIcon" | "titleRoot" | "animate"): SettingDefinitionItem => ({
+    const toggle = (key: "hoverIcon" | "titleRoot" | "animate" | "imageBackground"): SettingDefinitionItem => ({
       name: t(`settings.${key}.name`),
       desc: t(`settings.${key}.desc`),
       control: { type: "toggle", key }
@@ -450,7 +462,18 @@ class MindmapSettingTab extends PluginSettingTab {
             "4": t("settings.indent.spaces4")
           }
         }
-      }
+      },
+      {
+        name: t("settings.imageFormat.name"),
+        desc: t("settings.imageFormat.desc"),
+        control: { type: "dropdown", key: "imageFormat", options: { png: "PNG", svg: "SVG" } }
+      },
+      {
+        name: t("settings.imageScale.name"),
+        desc: t("settings.imageScale.desc"),
+        control: { type: "dropdown", key: "imageScale", options: { "1": "1×", "2": "2×", "3": "3×" } }
+      },
+      toggle("imageBackground")
     ];
   }
 
@@ -487,6 +510,51 @@ function toggle(view: EditorView, position?: number, focusLine?: number) {
 
 function report(error: unknown) {
   new Notice(translateError(error instanceof Error ? error.message : String(error)));
+}
+
+function imageOptions() {
+  return { scale: Number(settings.imageScale), background: settings.imageBackground };
+}
+
+/** Add the copy and export items to a map's context menu. */
+function addImageItems(menu: Menu, host: HTMLElement, sourcePath: string) {
+  menu.addItem(item => item.setTitle(t("menu.copyImage")).setIcon("copy").onClick(() => void copyImage(host)));
+  menu.addItem(item => item.setTitle(t("menu.exportImage")).setIcon("image-down").onClick(() => void exportImage(host, sourcePath)));
+}
+
+async function copyImage(host: HTMLElement) {
+  try {
+    const blob = await mapPng(host, imageOptions());
+    const window = (host.ownerDocument.defaultView ?? activeWindow) as unknown as typeof globalThis;
+    await window.navigator.clipboard.write([new window.ClipboardItem({ "image/png": blob })]);
+    new Notice(t("notice.copied"));
+  } catch (error) {
+    report(error);
+  }
+}
+
+/** Save the map next to the note's other attachments, named after the note and the map's root. */
+async function exportImage(host: HTMLElement, sourcePath: string) {
+  const app = vaultApp;
+  if (!app) return;
+  try {
+    const note = sourcePath.split("/").pop()?.replace(/\.md$/, "") ?? "";
+    const root = host.querySelector(".nm-node")?.textContent?.trim() ?? "";
+    const base = (root && root !== note ? `${note} - ${root}` : note || root || "Mind map")
+      .replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+    const format = settings.imageFormat;
+    const path = await app.fileManager.getAvailablePathForAttachment(`${base}.${format}`, sourcePath);
+    const file = format === "svg"
+      ? await app.vault.create(path, mapSvg(host, imageOptions()).svg)
+      : await app.vault.createBinary(path, await (await mapPng(host, imageOptions())).arrayBuffer());
+    const notice = new Notice(t("notice.exported").replace("{path}", file.path), 6000);
+    notice.messageEl.addClass("mod-clickable");
+    notice.messageEl.addEventListener("click", () => {
+      if (file instanceof TFile) void app.workspace.getLeaf("tab").openFile(file);
+    });
+  } catch (error) {
+    report(error);
+  }
 }
 
 interface Cursor {
@@ -541,6 +609,7 @@ class MapController {
       event.stopPropagation();
       const menu = new Menu();
       menu.addItem(item => item.setTitle(t("menu.showList")).setIcon("list").onClick(() => this.showList()));
+      addImageItems(menu, host, this.view.state.field(editorInfoField, false)?.file?.path ?? "");
       menu.showAtMouseEvent(event);
     });
 

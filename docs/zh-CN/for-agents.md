@@ -9,6 +9,7 @@ Niltavi Mindmap 是一个 Obsidian 插件，在实时预览里把 Markdown 无�
 | 路径 | 用途 |
 | --- | --- |
 | `src/main.ts` | 插件、设置页、CodeMirror 扩展、悬停图标、导图的渲染和编辑，以及阅读视图里的导图 |
+| `src/image.ts` | 把导图画成独立的 SVG 或 PNG，供复制和导出用 |
 | `src/model.ts` | 解析列表，以及导图做的编辑：插入、移动、改名、删除、统一缩进 |
 | `src/i18n.ts` | 英文、简体中文和繁体中文文案 |
 | `src/model.test.mjs` | model 的测试 |

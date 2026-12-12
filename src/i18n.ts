@@ -22,7 +22,17 @@ const en = {
   "settings.indent.obsidian": "Follow editor settings",
   "settings.indent.tab": "Tab",
   "settings.indent.spaces2": "2 spaces",
-  "settings.indent.spaces4": "4 spaces"
+  "settings.indent.spaces4": "4 spaces",
+  "menu.copyImage": "Copy as image",
+  "menu.exportImage": "Export image",
+  "notice.copied": "Mind map copied as an image.",
+  "notice.exported": "Saved to {path}. Click to open.",
+  "settings.imageFormat.name": "Export format",
+  "settings.imageFormat.desc": "File type for Export image. Copy as image always copies PNG.",
+  "settings.imageScale.name": "Image scale",
+  "settings.imageScale.desc": "Pixel density of PNG images. 2× stays sharp on most screens.",
+  "settings.imageBackground.name": "Image background",
+  "settings.imageBackground.desc": "Fill images with the theme's page color. Turn off for a transparent background."
 };
 
 export type Key = keyof typeof en;
@@ -49,7 +59,17 @@ const zh: Record<Key, string> = {
   "settings.indent.obsidian": "跟随编辑器设置",
   "settings.indent.tab": "Tab",
   "settings.indent.spaces2": "2 个空格",
-  "settings.indent.spaces4": "4 个空格"
+  "settings.indent.spaces4": "4 个空格",
+  "menu.copyImage": "复制为图片",
+  "menu.exportImage": "导出图片",
+  "notice.copied": "已把导图复制为图片。",
+  "notice.exported": "已保存到 {path}，点击打开。",
+  "settings.imageFormat.name": "导出格式",
+  "settings.imageFormat.desc": "「导出图片」保存的文件类型。「复制为图片」总是复制 PNG。",
+  "settings.imageScale.name": "图片倍率",
+  "settings.imageScale.desc": "PNG 图片的像素密度。2× 在大多数屏幕上都清晰。",
+  "settings.imageBackground.name": "图片背景",
+  "settings.imageBackground.desc": "用主题的页面颜色填充背景。关闭后背景透明。"
 };
 
 const zhTW: Record<Key, string> = {
@@ -74,7 +94,17 @@ const zhTW: Record<Key, string> = {
   "settings.indent.obsidian": "跟隨編輯器設定",
   "settings.indent.tab": "Tab",
   "settings.indent.spaces2": "2 個空格",
-  "settings.indent.spaces4": "4 個空格"
+  "settings.indent.spaces4": "4 個空格",
+  "menu.copyImage": "複製為圖片",
+  "menu.exportImage": "匯出圖片",
+  "notice.copied": "已把心智圖複製為圖片。",
+  "notice.exported": "已儲存到 {path}，點擊開啟。",
+  "settings.imageFormat.name": "匯出格式",
+  "settings.imageFormat.desc": "「匯出圖片」儲存的檔案類型。「複製為圖片」一律複製 PNG。",
+  "settings.imageScale.name": "圖片倍率",
+  "settings.imageScale.desc": "PNG 圖片的像素密度。2× 在大多數螢幕上都清晰。",
+  "settings.imageBackground.name": "圖片背景",
+  "settings.imageBackground.desc": "用主題的頁面顏色填滿背景。關閉後背景透明。"
 };
 
 /** Obsidian's interface language; English unless a translation exists. */
