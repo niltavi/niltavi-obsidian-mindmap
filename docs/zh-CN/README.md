@@ -5,7 +5,10 @@
   <img src="../assets/icon/icon-light.svg" width="96" height="96" alt="" />
 </picture>
 
-# Niltavi Mindmap
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/icon/title-dark.svg" />
+  <img src="../assets/icon/title-light.svg" width="240" height="32" alt="Niltavi Mindmap" />
+</picture>
 
 *笔记里的每个列表，点一下就是思维导图。*
 

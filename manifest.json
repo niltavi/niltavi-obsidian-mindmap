@@ -1,7 +1,7 @@
 {
   "id": "niltavi-mindmap",
   "name": "Niltavi Mindmap",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "minAppVersion": "1.13.0",
   "description": "Show any unordered list in a note as an editable mind map, in place.",
   "author": "Niltavi",
