@@ -2,13 +2,13 @@
 
 [简体中文](../zh-CN/for-agents.md) · [Repository](../../README.md)
 
-Niltavi Mindmap is an Obsidian plugin that renders unordered Markdown lists as editable mind maps in Live Preview. The list in the note is the only source of truth; the map never stores data of its own.
+Niltavi Mindmap is an Obsidian plugin that renders unordered Markdown lists as editable mind maps in Live Preview, and as read-only maps in Reading view. The list in the note is the only source of truth; the map never stores data of its own.
 
 ## Code
 
 | Path | Purpose |
 | --- | --- |
-| `src/main.ts` | Plugin, settings tab, CodeMirror extension, hover icon, and map rendering and editing |
+| `src/main.ts` | Plugin, settings tab, CodeMirror extension, hover icon, map rendering and editing, and the Reading view map |
 | `src/model.ts` | Parsing lists and the edits the map makes: insert, move, rename, remove, normalize indentation |
 | `src/i18n.ts` | English, Simplified Chinese, and Traditional Chinese strings |
 | `src/model.test.mjs` | Tests for the model |

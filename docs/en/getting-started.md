@@ -10,7 +10,9 @@ With Node.js 24, run `npm ci`, `npm test`, and `npm run build`. Copy `main.js`, 
 
 In Live Preview, hover over a list and click the mind map icon at the end of its first line. You can also right-click the list and choose **Show as mind map**, or run **Niltavi Mindmap: Toggle mind map for the current list** (assign it a hotkey for one-key switching). To return to the list, hover over the map and click the list icon in the same place, right-click the map and choose **Show as list**, or run the command again.
 
-When the list has more than one top-level item, the map adds a root titled with the nearest heading above the list. The switch lasts while the note is open; reopened notes, Source mode, and Reading view show the plain list.
+When the list has more than one top-level item, the map adds a root titled with the nearest heading above the list. The switch lasts while the note is open; reopened notes and Source mode show the plain list.
+
+In Reading view, the same icon and menu show a list as a map and back. The map there is read-only; switch to Live Preview to edit it.
 
 A list can show as a map when it is continuous, starts without indentation, and uses consistent indentation for siblings.
 

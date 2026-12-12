@@ -20,6 +20,11 @@
 .nm-hover-toggle.is-visible { display: flex; }
 .nm-hover-toggle:hover { color: var(--text-muted); }
 .nm-hover-toggle svg { width: 16px; height: 16px; }
+/* In Reading view the icon sits at the top right of the hovered list or map. */
+.nm-reading { position: relative; }
+.nm-reading > .nm-hover-toggle { top: 0; right: 0; }
+.nm-reading:hover > .nm-hover-toggle { display: flex; }
+.nm-reading.nm-no-hover > .nm-hover-toggle { display: none; }
 
 /* The heading-titled root of a one-level list is a label, not an item. */
 .niltavi-mindmap .nm-title { cursor: default; }
@@ -92,7 +97,9 @@
 }
 .niltavi-mindmap ul::before,
 .niltavi-mindmap li::before,
-.niltavi-mindmap li::after { content: none; display: none; }
+.niltavi-mindmap li::after,
+/* Reading view draws indentation guides with a more specific selector. */
+.markdown-rendered.show-indentation-guide .niltavi-mindmap li > ul::before { content: none; display: none; }
 .niltavi-mindmap li {
   display: flex;
   align-items: center;

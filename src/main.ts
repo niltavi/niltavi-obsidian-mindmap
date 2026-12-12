@@ -1,4 +1,4 @@
-import { App, Menu, Notice, Plugin, PluginSettingTab, SettingDefinitionItem, editorInfoField, editorLivePreviewField, setIcon } from "obsidian";
+import { App, MarkdownRenderChild, Menu, Notice, Plugin, PluginSettingTab, SettingDefinitionItem, editorInfoField, editorLivePreviewField, setIcon } from "obsidian";
 import { EditorState, StateEffect, StateField, Text } from "@codemirror/state";
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, WidgetType } from "@codemirror/view";
 import { Drop, Node as ListNode, NodeLocation, Relation, insert, move, normalize, parse, remove, rename } from "./model";
@@ -20,6 +20,8 @@ const settings: Settings = { ...DEFAULT_SETTINGS };
 
 /** Every map on screen, so a settings change can redraw them. */
 const liveMaps = new Set<MapController>();
+/** Every list in Reading view that can switch to a map. */
+const readingMaps = new Set<ReadingMap>();
 
 /**
  * Any unordered list in Live Preview can be shown as a mind map in place. The list text stays the
@@ -245,6 +247,17 @@ export default class MindmapPlugin extends Plugin {
     Object.assign(settings, DEFAULT_SETTINGS, await this.loadData());
     this.addSettingTab(new MindmapSettingTab(this.app, this));
     this.registerEditorExtension([mapsField, hoverToggle]);
+    this.registerMarkdownPostProcessor((element, context) => {
+      // Reading view renders each list as its own section; take the Markdown it came from.
+      const list = element.firstElementChild;
+      const info = context.getSectionInfo(element);
+      if (element.childElementCount !== 1 || list?.tagName !== "UL" || !info) return;
+      const doc = Text.of(info.text.split("\n"));
+      const range = listAt(doc, info.lineStart + 1);
+      if (!range || range.firstLine !== info.lineStart + 1 || doc.lineAt(range.to).number !== info.lineEnd + 1) return;
+      const file = context.sourcePath.split("/").pop()?.replace(/\.md$/, "") ?? "";
+      context.addChild(new ReadingMap(element, list as HTMLElement, range.source, headingAbove(doc, range.firstLine) || file));
+    });
 
     this.addCommand({
       id: "toggle-mind-map",
@@ -268,6 +281,144 @@ export default class MindmapPlugin extends Plugin {
     Object.assign(settings, change);
     await this.saveData(settings);
     liveMaps.forEach(map => map.refresh());
+    readingMaps.forEach(map => map.refresh());
+  }
+}
+
+/**
+ * A list in Reading view. The hover icon or the context menu shows it as a read-only map in its
+ * place and switches back. Like the editor, the choice is not saved with the note.
+ */
+class ReadingMap extends MarkdownRenderChild {
+  private map?: HTMLElement;
+  private button?: HTMLElement;
+  private links?: ResizeObserver;
+
+  constructor(containerEl: HTMLElement, private list: HTMLElement, private source: string, private title: string) {
+    super(containerEl);
+  }
+
+  onload() {
+    readingMaps.add(this);
+    this.containerEl.addClass("nm-reading");
+    const button = this.button = this.containerEl.createDiv({ cls: "nm-hover-toggle clickable-icon" });
+    button.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.toggle();
+    });
+    this.containerEl.addEventListener("contextmenu", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      const shown = Boolean(this.map);
+      new Menu().addItem(item => item.setTitle(t(shown ? "menu.showList" : "menu.showMap"))
+        .setIcon(shown ? "list" : "git-fork").onClick(() => this.toggle())).showAtMouseEvent(event);
+    });
+    this.refresh();
+  }
+
+  onunload() {
+    readingMaps.delete(this);
+    this.close();
+    this.button?.remove();
+    this.containerEl.removeClass("nm-reading");
+  }
+
+  /** Redraw after a settings change. */
+  refresh() {
+    this.containerEl.toggleClass("nm-no-hover", !settings.hoverIcon);
+    if (this.map) {
+      this.close();
+      this.open();
+    }
+    this.label();
+  }
+
+  private toggle() {
+    if (this.map) this.close();
+    else this.open();
+    this.label();
+  }
+
+  private label() {
+    if (!this.button) return;
+    this.button.empty();
+    setIcon(this.button, this.map ? "list" : "git-fork");
+    this.button.setAttribute("aria-label", t(this.map ? "menu.showList" : "menu.showMap"));
+  }
+
+  private close() {
+    this.links?.disconnect();
+    this.links = undefined;
+    this.map?.remove();
+    this.map = undefined;
+    this.list.show();
+  }
+
+  private open() {
+    let model: ReturnType<typeof parse>;
+    try {
+      model = parse(this.source);
+    } catch (error) {
+      report(error);
+      return;
+    }
+    // Created in the section's own window (it may be a popout), then moved after the list.
+    const host = this.map = this.containerEl.createDiv({ cls: "niltavi-mindmap" });
+    this.list.after(host);
+    this.list.hide();
+    const canvas = host.createDiv("nm-viewport").createDiv("nm-canvas");
+    let list = canvas.createEl("ul", { cls: "nm-tree" });
+    let title: HTMLElement | undefined;
+    if (settings.titleRoot && model.roots.length > 1) {
+      const item = list.createEl("li");
+      title = item.createDiv({ cls: "nm-node nm-title", text: this.title, attr: { "data-depth": "0" } });
+      list = item.createEl("ul", { cls: "nm-branches" });
+    }
+    const labels = new Map<number, HTMLElement>();
+    const add = (container: HTMLElement, node: ListNode) => {
+      const item = container.createEl("li");
+      const label = item.createDiv({ cls: "nm-node", text: node.text || t("node.empty"), attr: {
+        "data-depth": String(Math.min(depth(node) + (title ? 1 : 0), 2))
+      } });
+      if (!node.text) label.addClass("nm-empty");
+      labels.set(node.line, label);
+      if (node.children.length) {
+        const children = item.createEl("ul", { cls: "nm-branches" });
+        node.children.forEach(child => add(children, child));
+      }
+    };
+    model.roots.forEach(root => add(list, root));
+
+    const svg = canvas.createSvg("svg", { cls: "nm-links", attr: { "aria-hidden": "true" } });
+    const draw = () => {
+      if (!canvas.isConnected) return;
+      const origin = canvas.getBoundingClientRect();
+      svg.setAttr("width", String(canvas.scrollWidth));
+      svg.setAttr("height", String(canvas.scrollHeight));
+      svg.empty();
+      const link = (from: HTMLElement | undefined, to: HTMLElement | undefined) => {
+        if (!from || !to) return;
+        const a = from.getBoundingClientRect();
+        const b = to.getBoundingClientRect();
+        const x1 = a.right - origin.left;
+        const y1 = a.top + a.height / 2 - origin.top;
+        const x2 = b.left - origin.left;
+        const y2 = b.top + b.height / 2 - origin.top;
+        const bend = (x2 - x1) / 2;
+        svg.createSvg("path", { attr: { d: `M${x1} ${y1}C${x1 + bend} ${y1} ${x2 - bend} ${y2} ${x2} ${y2}` } });
+      };
+      if (title) model.roots.forEach(root => link(title, labels.get(root.line)));
+      for (const node of model.nodes) node.children.forEach(child => link(labels.get(node.line), labels.get(child.line)));
+    };
+    const window = host.ownerDocument.defaultView;
+    if (!window) return;
+    let frame = 0;
+    const links = this.links = new window.ResizeObserver(() => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(draw);
+    });
+    links.observe(canvas);
   }
 }
 
