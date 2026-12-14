@@ -1,7 +1,8 @@
-import { App, MarkdownRenderChild, Menu, Notice, Plugin, TFile, PluginSettingTab, SettingDefinitionItem, editorInfoField, editorLivePreviewField, setIcon } from "obsidian";
+import { App, HoverParent, HoverPopover, Keymap, MarkdownRenderChild, Menu, Notice, Plugin, TFile, PluginSettingTab, SettingDefinitionItem, editorInfoField, editorLivePreviewField, getLinkpath, setIcon } from "obsidian";
 import { EditorState, StateEffect, StateField, Text } from "@codemirror/state";
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, WidgetType } from "@codemirror/view";
-import { Drop, Node as ListNode, NodeLocation, Relation, insert, move, normalize, parse, remove, rename } from "./model";
+import { Drop, Node as ListNode, NodeLocation, Relation, insert, move, normalize, parse, remove, rename, task, toggleTask } from "./model";
+import { Inline, inline } from "./inline";
 import { t, translateError } from "./i18n";
 import { mapPng, mapSvg } from "./image";
 
@@ -256,6 +257,7 @@ export default class MindmapPlugin extends Plugin {
     vaultApp = this.app;
     Object.assign(settings, DEFAULT_SETTINGS, await this.loadData());
     this.addSettingTab(new MindmapSettingTab(this.app, this));
+    this.registerHoverLinkSource(HOVER_SOURCE, { display: "Niltavi Mindmap", defaultMod: true });
     this.registerEditorExtension([mapsField, hoverToggle]);
     this.registerMarkdownPostProcessor((element, context) => {
       // Reading view renders each list as its own section; take the Markdown it came from.
@@ -299,7 +301,8 @@ export default class MindmapPlugin extends Plugin {
  * A list in Reading view. The hover icon or the context menu shows it as a read-only map in its
  * place and switches back. Like the editor, the choice is not saved with the note.
  */
-class ReadingMap extends MarkdownRenderChild {
+class ReadingMap extends MarkdownRenderChild implements HoverParent {
+  hoverPopover: HoverPopover | null = null;
   private map?: HTMLElement;
   private button?: HTMLElement;
   private links?: ResizeObserver;
@@ -377,6 +380,7 @@ class ReadingMap extends MarkdownRenderChild {
     }
     // Created in the section's own window (it may be a popout), then moved after the list.
     const host = this.map = this.containerEl.createDiv({ cls: "niltavi-mindmap" });
+    listenToLinks(host, () => this.sourcePath, this);
     this.list.after(host);
     this.list.hide();
     const canvas = host.createDiv("nm-viewport").createDiv("nm-canvas");
@@ -390,10 +394,10 @@ class ReadingMap extends MarkdownRenderChild {
     const labels = new Map<number, HTMLElement>();
     const add = (container: HTMLElement, node: ListNode) => {
       const item = container.createEl("li");
-      const label = item.createDiv({ cls: "nm-node", text: node.text || t("node.empty"), attr: {
+      const label = item.createDiv({ cls: "nm-node", attr: {
         "data-depth": String(Math.min(depth(node) + (title ? 1 : 0), 2))
       } });
-      if (!node.text) label.addClass("nm-empty");
+      drawText(label, node.text, this.sourcePath);
       labels.set(node.line, label);
       if (node.children.length) {
         const children = item.createEl("ul", { cls: "nm-branches" });
@@ -562,7 +566,8 @@ interface Cursor {
   edit?: { value: string; selection?: [number, number]; draft?: { source: string; returnLine: number } };
 }
 
-class MapController {
+class MapController implements HoverParent {
+  hoverPopover: HoverPopover | null = null;
   private selected = 0;
   private input?: HTMLInputElement;
   private editing?: Cursor;
@@ -594,6 +599,13 @@ class MapController {
           if (node) this.nodeKey(event, node);
           return;
         }
+        if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
+          const line = [...this.buttons].find(([, button]) => button === target)?.[0];
+          if (line == null) return;
+          consume(event);
+          if (!event.repeat) this.toggleTask(line);
+          return;
+        }
         const key = event.key.toLowerCase();
         if (!(event.metaKey || event.ctrlKey) || event.altKey || (key !== "z" && key !== "y")) return;
         consume(event);
@@ -604,12 +616,13 @@ class MapController {
       window.addEventListener("keydown", onKey, { capture: true });
       this.cleanup.push(() => window.removeEventListener("keydown", onKey, { capture: true }));
     }
+    listenToLinks(host, () => this.sourcePath(), this);
     host.addEventListener("contextmenu", event => {
       event.preventDefault();
       event.stopPropagation();
       const menu = new Menu();
       menu.addItem(item => item.setTitle(t("menu.showList")).setIcon("list").onClick(() => this.showList()));
-      addImageItems(menu, host, this.view.state.field(editorInfoField, false)?.file?.path ?? "");
+      addImageItems(menu, host, this.sourcePath());
       menu.showAtMouseEvent(event);
     });
 
@@ -653,6 +666,16 @@ class MapController {
   refresh() {
     if (this.input || !this.host.isConnected) return;
     this.render({ line: this.selected }, this.host.contains(this.host.ownerDocument.activeElement));
+  }
+
+  private sourcePath() {
+    return this.view.state.field(editorInfoField, false)?.file?.path ?? "";
+  }
+
+  /** Check or uncheck a task node in the note. */
+  private toggleTask(line: number) {
+    const next = toggleTask(this.source, line);
+    if (next !== this.source) this.change(next, { line }, line);
   }
 
   /** Switch back to the list and put the text cursor on the selected node. */
@@ -854,14 +877,20 @@ class MapController {
 
   private renderNode(container: HTMLElement, node: ListNode) {
     const item = container.createEl("li");
-    const label = item.createEl("button", { cls: "nm-node", text: node.text || t("node.empty"), attr: {
+    const label = item.createEl("button", { cls: "nm-node", attr: {
       type: "button", draggable: "true", "data-depth": String(Math.min(depth(node) + (this.rootLabel ? 1 : 0), 2))
     } });
-    if (!node.text) label.addClass("nm-empty");
+    drawText(label, node.text, this.sourcePath());
+    const checkbox = label.querySelector<HTMLElement>(".nm-task");
+    if (checkbox) checkbox.onclick = event => {
+      consume(event);
+      label.focus({ preventScroll: true });
+      this.toggleTask(node.line);
+    };
     label.tabIndex = this.selected === node.line ? 0 : -1;
     this.buttons.set(node.line, label);
     label.onfocus = () => this.select(node.line);
-    label.ondblclick = () => this.showInput({ line: node.line, edit: {
+    label.ondblclick = event => !isActive(event) && this.showInput({ line: node.line, edit: {
       value: node.text, selection: [0, node.text.length]
     } });
     label.onkeydown = event => this.nodeKey(event, node);
@@ -1127,7 +1156,7 @@ function depth(node: ListNode) {
   return level;
 }
 
-function consume(event: KeyboardEvent) {
+function consume(event: Event) {
   event.preventDefault();
   event.stopPropagation();
 }
@@ -1136,4 +1165,71 @@ function dropPosition(event: DragEvent, target: HTMLElement): Drop {
   const bounds = target.getBoundingClientRect();
   const ratio = (event.clientY - bounds.top) / bounds.height;
   return ratio < 0.25 ? "before" : ratio > 0.75 ? "after" : "inside";
+}
+
+const HOVER_SOURCE = "niltavi-mindmap";
+
+/** Draw a node's text as Obsidian shows it: a checkbox for a task, then links and emphasis. */
+function drawText(label: HTMLElement, text: string, sourcePath: string) {
+  if (!text) {
+    label.setText(t("node.empty"));
+    label.addClass("nm-empty");
+    return;
+  }
+  const { status, body } = task(text);
+  if (status != null) {
+    label.dataset.task = status;
+    label.createSpan({ cls: "nm-task", attr: { "data-task": status, "aria-hidden": "true" } });
+  }
+  drawInline(label, inline(body), sourcePath);
+}
+
+function drawInline(container: HTMLElement, parts: Inline[], sourcePath: string) {
+  for (const part of parts) {
+    if (part.type === "text") container.appendText(part.text);
+    else if (part.type === "code") container.createEl("code", { text: part.text });
+    else if (part.type === "link") {
+      const link = container.createEl("a", { href: part.target, attr: { draggable: "false", target: "_blank", rel: "noopener nofollow" } });
+      if (part.internal) {
+        link.addClass("internal-link");
+        link.dataset.href = part.target;
+        const path = getLinkpath(part.target);
+        if (path && !vaultApp?.metadataCache.getFirstLinkpathDest(path, sourcePath)) link.addClass("is-unresolved");
+      } else {
+        link.addClass("external-link");
+      }
+      drawInline(link, part.children, sourcePath);
+    } else {
+      drawInline(container.createEl(part.type === "em" ? "em" : part.type), part.children, sourcePath);
+    }
+  }
+}
+
+/** A click on a link or checkbox inside a node, which should not also select or edit the node. */
+function isActive(event: Event) {
+  return !!(event.target as HTMLElement | null)?.closest?.("a, .nm-task");
+}
+
+/** Open links in a map's nodes on click, and preview notes on hover like the rest of Obsidian. */
+function listenToLinks(host: HTMLElement, sourcePath: () => string, parent: HoverParent) {
+  const linkAt = (event: Event) => (event.target as HTMLElement | null)?.closest?.<HTMLAnchorElement>("a.internal-link, a.external-link");
+  const open = (event: MouseEvent, newLeaf: ReturnType<typeof Keymap.isModEvent>) => {
+    const link = linkAt(event);
+    if (!link) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (link.dataset.href != null) void vaultApp?.workspace.openLinkText(link.dataset.href, sourcePath(), newLeaf);
+    else host.ownerDocument.defaultView?.open(link.href, "_blank");
+  };
+  host.addEventListener("click", event => open(event, Keymap.isModEvent(event)));
+  host.addEventListener("auxclick", event => {
+    if (event.button === 1) open(event, "tab");
+  });
+  host.addEventListener("mouseover", event => {
+    const link = linkAt(event);
+    if (!link || link.dataset.href == null) return;
+    vaultApp?.workspace.trigger("hover-link", {
+      event, source: HOVER_SOURCE, hoverParent: parent, targetEl: link, linktext: link.dataset.href, sourcePath: sourcePath()
+    });
+  });
 }

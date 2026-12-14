@@ -28,10 +28,17 @@ Click a node to select it. Double-click, press Space, or press F2 to edit its te
 | Delete / Backspace | Delete the node and its branch. | |
 | Escape | Leave the map and continue typing below it. | Cancel the edit. |
 | Arrow keys | Move to the parent, first child, or siblings. | |
+| Cmd+Enter / Ctrl+Enter | Check or uncheck a task. | |
 
 Empty drafts are discarded. Drag to a node's center to move a branch inside it, or to its top or bottom edge to place the branch before or after it. Cmd+Z / Ctrl+Z undoes map edits through the note's own history.
 
 Map edits write indentation as Obsidian's editor settings say: a tab per level, or spaces when **Indent using tabs** is off. A list with mixed indentation is evened out the first time the map changes it.
+
+## Links, tasks, and formatting
+
+Nodes show their Markdown as the note does: `[[links]]`, `[text](url)` links, bare URLs, **bold**, *italic*, ==highlights==, ~~strikethrough~~, and `code`. Click a link to open it, Cmd/Ctrl-click to open it in a new tab, and hover with Cmd/Ctrl held to preview a note. Links to notes that do not exist yet look faded, as in the note.
+
+Task items (`- [ ] text`, `- [x] text`) show a checkbox. In Live Preview, click it or press Cmd+Enter / Ctrl+Enter on the node to check or uncheck the task in the note. Editing a node shows its Markdown, so you can type `[ ] ` at the start to make it a task or delete it to make it a plain item.
 
 ## Copy and export
 

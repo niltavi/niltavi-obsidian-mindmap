@@ -131,3 +131,22 @@ export function remove(source: string, line: number): NodeLocation {
   const next = siblings[index + 1] ? node.line : siblings[index - 1]?.line ?? node.parent!.line;
   return { source: lines.join("\n"), line: next };
 }
+
+const TASK = /^\[(.)\][ \t]/u;
+
+/** A task item's status character (" " when open) and the text after its checkbox. */
+export function task(text: string): { status?: string; body: string } {
+  const match = TASK.exec(text);
+  return match ? { status: match[1], body: text.slice(match[0].length) } : { body: text };
+}
+
+/** Check an open task, or uncheck a done or otherwise marked one. Other items stay as they are. */
+export function toggleTask(source: string, line: number) {
+  const { lines, nodes } = parse(source);
+  const node = nodes[line];
+  const status = node && task(node.text).status;
+  if (status == null) return source;
+  const start = node.indent.length + node.marker.length;
+  lines[line] = lines[line].slice(0, start + 1) + (status === " " ? "x" : " ") + lines[line].slice(start + 2);
+  return lines.join("\n");
+}

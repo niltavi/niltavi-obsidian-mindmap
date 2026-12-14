@@ -139,3 +139,68 @@
 .niltavi-mindmap .nm-node.nm-input[data-depth="0"] { color: var(--text-normal); }
 
 .niltavi-mindmap .nm-message { margin: 0; color: var(--text-muted); }
+
+/* Links, emphasis, code and checkboxes inside nodes, drawn as Obsidian draws them in a note. */
+.niltavi-mindmap .nm-node a { cursor: pointer; }
+.niltavi-mindmap .nm-node a.internal-link {
+  color: var(--link-color);
+  text-decoration-line: var(--link-decoration);
+}
+.niltavi-mindmap .nm-node a.internal-link.is-unresolved {
+  color: var(--link-unresolved-color);
+  opacity: var(--link-unresolved-opacity);
+  text-decoration-style: var(--link-unresolved-decoration-style);
+}
+.niltavi-mindmap .nm-node a.external-link {
+  color: var(--link-external-color);
+  text-decoration-line: var(--link-external-decoration);
+  background-image: none;
+  padding-inline-end: 0;
+}
+.niltavi-mindmap .nm-node a:hover { color: var(--link-color-hover); }
+.niltavi-mindmap .nm-node a.external-link:hover { color: var(--link-external-color-hover); }
+.niltavi-mindmap .nm-node code {
+  padding: 0.1em 0.25em;
+  border-radius: var(--code-radius, 4px);
+  background: var(--code-background);
+  color: var(--code-normal);
+  font-family: var(--font-monospace);
+  font-size: 0.9em;
+}
+.niltavi-mindmap .nm-node mark {
+  background: var(--text-highlight-bg);
+  color: inherit;
+}
+.niltavi-mindmap .nm-task {
+  position: relative;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-inline-end: 0.4em;
+  vertical-align: -0.15em;
+  border: 1px solid var(--checkbox-border-color);
+  border-radius: var(--checkbox-radius);
+  cursor: pointer;
+}
+.niltavi-mindmap .nm-task:hover { border-color: var(--checkbox-border-color-hover); }
+.niltavi-mindmap .nm-task:not([data-task=" "]) {
+  border-color: var(--checkbox-color);
+  background: var(--checkbox-color);
+}
+.niltavi-mindmap .nm-task:not([data-task=" "])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--checkbox-marker-color);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3.5 7.2l2.3 2.3 4.7-5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.nm-reading .niltavi-mindmap .nm-task { cursor: default; }
+.niltavi-mindmap .nm-node[data-task="x"],
+.niltavi-mindmap .nm-node[data-task="X"] {
+  color: var(--checklist-done-color);
+  text-decoration: var(--checklist-done-decoration);
+}
+/* The accent-filled root keeps its own colors for everything inside it. */
+.niltavi-mindmap .nm-node[data-depth="0"] :is(a, a:hover, code) { color: inherit; }
+.niltavi-mindmap .nm-node[data-depth="0"][data-task] { color: var(--text-on-accent); }
+.niltavi-mindmap .nm-node[data-depth="0"] .nm-task { border-color: currentColor; }

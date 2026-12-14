@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { insert, move, normalize, parse, remove, rename } from "./model.ts";
+import { insert, move, normalize, parse, remove, rename, task, toggleTask } from "./model.ts";
+import { inline, plain } from "./inline.ts";
 
 const initial = "- 旅行\n  - 出发\n    - [[行李]]\n  - 路线\n    - [x] 车票\n- 返程";
 
@@ -57,4 +58,37 @@ test("new levels and normalized lists use one indentation unit", () => {
   assert.equal(insert("- a\n- b", 1, "parent").source, "- a\n- \n\t- b");
   assert.equal(normalize("- a\n\t- b\n\t- c\n- d\n  - e\n    - f"), "- a\n\t- b\n\t- c\n- d\n\t- e\n\t\t- f");
   assert.equal(normalize("- a\n\t- b", "  "), "- a\n  - b");
+});
+
+test("task items keep their checkbox apart from their text", () => {
+  assert.deepEqual(task("[ ] 车票"), { status: " ", body: "车票" });
+  assert.deepEqual(task("[x] 车票"), { status: "x", body: "车票" });
+  assert.deepEqual(task("[/] "), { status: "/", body: "" });
+  assert.deepEqual(task("[ ]"), { body: "[ ]" });
+  assert.deepEqual(task("[[行李]]"), { body: "[[行李]]" });
+  assert.deepEqual(task("[x]车票"), { body: "[x]车票" });
+});
+
+test("toggling a task rewrites only its checkbox", () => {
+  assert.equal(toggleTask(initial, 4), initial.replace("[x] 车票", "[ ] 车票"));
+  assert.equal(toggleTask(toggleTask(initial, 4), 4), initial);
+  assert.equal(toggleTask("- a\n\t* [-] b", 1), "- a\n\t* [ ] b");
+  assert.equal(toggleTask(initial, 2), initial);
+});
+
+test("inline Markdown in a node becomes links, emphasis and code", () => {
+  assert.deepEqual(inline("去 [[行李|装箱]] 和 [[笔记#标题]]"), [
+    { type: "text", text: "去 " },
+    { type: "link", target: "行李", internal: true, children: [{ type: "text", text: "装箱" }] },
+    { type: "text", text: " 和 " },
+    { type: "link", target: "笔记#标题", internal: true, children: [{ type: "text", text: "笔记 > 标题" }] }
+  ]);
+  assert.deepEqual(inline("[站点](https://example.com) [本地](My%20Note.md)"), [
+    { type: "link", target: "https://example.com", internal: false, children: [{ type: "text", text: "站点" }] },
+    { type: "text", text: " " },
+    { type: "link", target: "My Note.md", internal: true, children: [{ type: "text", text: "本地" }] }
+  ]);
+  assert.equal(plain(inline("**粗 [[链接]]** *斜* ==高亮== ~~删~~ `[[代码]]` \\*字面\\* snake_case https://a.b/c.")),
+    "粗 链接 斜 高亮 删 [[代码]] *字面* snake_case https://a.b/c.");
+  assert.deepEqual(inline("`[[代码]]`"), [{ type: "code", text: "[[代码]]" }]);
 });

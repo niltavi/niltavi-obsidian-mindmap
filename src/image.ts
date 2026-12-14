@@ -75,9 +75,7 @@ export function mapSvg(host: HTMLElement, options: ImageOptions) {
     const x = box.left - origin.left;
     const y = box.top - origin.top;
     if (style.fill) parts.push(`<rect x="${x}" y="${y}" width="${box.width}" height="${box.height}" rx="${style.radius}" ${style.fill}/>`);
-    for (const line of textLines(node)) {
-      parts.push(`<text x="${line.x - origin.left}" y="${line.y - origin.top}" dominant-baseline="central" xml:space="preserve" ${style.color} ${style.font}>${escape(line.text)}</text>`);
-    }
+    parts.push(...content(node, style, origin, color));
   }
   parts.push("</g>");
   return {
@@ -103,34 +101,86 @@ export async function mapPng(host: HTMLElement, options: ImageOptions) {
     canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Could not draw the image.")), "image/png"));
 }
 
-/** The node's text split into the lines it wraps to, each with where it starts. */
+/** A node's checkboxes, highlight and code backgrounds, and text, each as drawn in the map. */
+function content(node: HTMLElement, base: Style, origin: DOMRect, color: ReturnType<typeof colorReader>) {
+  const parts: string[] = [];
+  const at = (rect: DOMRect) => `x="${rect.left - origin.left}" y="${rect.top - origin.top}" width="${rect.width}" height="${rect.height}"`;
+  for (const element of Array.from(node.querySelectorAll<HTMLElement>("*"))) {
+    const computed = getComputedStyle(element);
+    if (element.hasClass("nm-task")) {
+      const box = element.getBoundingClientRect();
+      const fill = color(computed.backgroundColor) ?? 'fill="none"';
+      const stroke = color(computed.borderTopColor, "stroke") ?? "";
+      parts.push(`<rect ${at(box)} rx="${parseFloat(computed.borderTopLeftRadius) || 0}" ${fill} ${stroke}/>`);
+      const marker = color(getComputedStyle(element, "::after").backgroundColor, "stroke");
+      if (element.dataset.task !== " " && marker) {
+        const point = (x: number, y: number) => `${box.left - origin.left + x * box.width / 14} ${box.top - origin.top + y * box.height / 14}`;
+        parts.push(`<path d="M${point(3.5, 7.2)}L${point(5.8, 9.5)}L${point(10.5, 4.5)}" fill="none" stroke-width="${1.8 * box.width / 14}" stroke-linecap="round" stroke-linejoin="round" ${marker}/>`);
+      }
+      continue;
+    }
+    const fill = color(computed.backgroundColor);
+    if (!fill) continue;
+    const radius = parseFloat(computed.borderTopLeftRadius) || 0;
+    for (const rect of Array.from(element.getClientRects())) parts.push(`<rect ${at(rect)} rx="${radius}" ${fill}/>`);
+  }
+  // A done task's own text is faded and struck through, which the fresh probe does not show.
+  const own = node.dataset.task != null ? getComputedStyle(node) : undefined;
+  for (const line of textLines(node)) {
+    const computed = line.element === node ? own : getComputedStyle(line.element);
+    const paint = computed ? color(computed.color) ?? base.color : base.color;
+    const font = computed ? fontOf(computed) : base.font;
+    const decoration = decorations(line.element, node);
+    parts.push(`<text x="${line.x - origin.left}" y="${line.y - origin.top}" dominant-baseline="central" xml:space="preserve" ${paint} ${font}${decoration ? ` text-decoration="${decoration}"` : ""}>${escape(line.text)}</text>`);
+  }
+  return parts;
+}
+
+function fontOf(computed: CSSStyleDeclaration) {
+  const italic = computed.fontStyle === "normal" ? "" : ` font-style="${computed.fontStyle}"`;
+  return `font-family="${escape(computed.fontFamily)}" font-size="${computed.fontSize}" font-weight="${computed.fontWeight}"${italic}`;
+}
+
+/** Underlines and strikes from the text's element and the ones around it, up to the node. */
+function decorations(element: HTMLElement, node: HTMLElement) {
+  const lines = new Set<string>();
+  for (let current: HTMLElement | null = element; current; current = current === node ? null : current.parentElement) {
+    getComputedStyle(current).textDecorationLine.split(" ").filter(line => line && line !== "none").forEach(line => lines.add(line));
+  }
+  return [...lines].join(" ");
+}
+
+/** The node's text split into the lines it wraps to, each run with where it starts and its element. */
 function textLines(node: HTMLElement) {
-  const lines: { text: string; x: number; y: number }[] = [];
-  const text = node.firstChild;
+  const lines: { text: string; x: number; y: number; element: HTMLElement }[] = [];
   if (node.tagName === "INPUT") {
     const input = node as HTMLInputElement;
     const box = input.getBoundingClientRect();
     const padding = parseFloat(getComputedStyle(input).paddingLeft) || 0;
-    lines.push({ text: input.value, x: box.left + padding, y: box.top + box.height / 2 });
+    lines.push({ text: input.value, x: box.left + padding, y: box.top + box.height / 2, element: node });
     return lines;
   }
-  if (!text || text.nodeType !== 3) return lines;
-  const range = node.ownerDocument.createRange();
-  const content = text.textContent ?? "";
-  let current: { text: string; x: number; y: number; top: number } | undefined;
-  for (let index = 0; index < content.length; index++) {
-    range.setStart(text, index);
-    range.setEnd(text, index + 1);
-    const rect = range.getClientRects()[0];
-    if (!rect) continue;
-    if (!current || Math.abs(rect.top - current.top) > rect.height / 2) {
-      current = { text: "", x: rect.left, y: rect.top + rect.height / 2, top: rect.top };
-      lines.push(current);
+  const doc = node.ownerDocument;
+  const range = doc.createRange();
+  const walker = doc.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    const element = text.parentElement ?? node;
+    const content = text.textContent ?? "";
+    let current: { text: string; x: number; y: number; top: number; element: HTMLElement } | undefined;
+    for (let index = 0; index < content.length; index++) {
+      range.setStart(text, index);
+      range.setEnd(text, index + 1);
+      const rect = range.getClientRects()[0];
+      if (!rect) continue;
+      if (!current || Math.abs(rect.top - current.top) > rect.height / 2) {
+        current = { text: "", x: rect.left, y: rect.top + rect.height / 2, top: rect.top, element };
+        lines.push(current);
+      }
+      current.text += content[index];
     }
-    current.text += content[index];
   }
   // A line that wraps keeps its trailing space on the line above.
-  return lines.map(line => ({ ...line, text: line.text.replace(/\s+$/, "") }));
+  return lines.map(line => ({ ...line, text: line.text.replace(/\s+$/, "") })).filter(line => line.text);
 }
 
 /** Any CSS color as an SVG paint attribute that every viewer reads, or undefined when transparent. */

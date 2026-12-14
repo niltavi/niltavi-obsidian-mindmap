@@ -9,8 +9,9 @@ Niltavi Mindmap is an Obsidian plugin that renders unordered Markdown lists as e
 | Path | Purpose |
 | --- | --- |
 | `src/main.ts` | Plugin, settings tab, CodeMirror extension, hover icon, map rendering and editing, and the Reading view map |
+| `src/inline.ts` | Parsing the inline Markdown a node shows: links, emphasis, code |
 | `src/image.ts` | Drawing a map as a standalone SVG or PNG for copy and export |
-| `src/model.ts` | Parsing lists and the edits the map makes: insert, move, rename, remove, normalize indentation |
+| `src/model.ts` | Parsing lists and the edits the map makes: insert, move, rename, remove, normalize indentation, toggle tasks |
 | `src/i18n.ts` | English, Simplified Chinese, and Traditional Chinese strings |
 | `src/model.test.mjs` | Tests for the model |
 | `styles.css` | Map and hover icon styles |
