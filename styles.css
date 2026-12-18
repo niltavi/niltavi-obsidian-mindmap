@@ -168,9 +168,16 @@
   font-size: 0.9em;
 }
 .niltavi-mindmap .nm-node mark {
-  background: var(--text-highlight-bg);
+  background: var(--highlight-background, var(--text-highlight-bg));
   color: inherit;
 }
+.niltavi-mindmap .nm-node mark[data-highlight="red"] { --highlight-background: var(--highlight-background-red); }
+.niltavi-mindmap .nm-node mark[data-highlight="orange"] { --highlight-background: var(--highlight-background-orange); }
+.niltavi-mindmap .nm-node mark[data-highlight="yellow"] { --highlight-background: var(--highlight-background-yellow); }
+.niltavi-mindmap .nm-node mark[data-highlight="green"] { --highlight-background: var(--highlight-background-green); }
+.niltavi-mindmap .nm-node mark[data-highlight="blue"] { --highlight-background: var(--highlight-background-blue); }
+.niltavi-mindmap .nm-node mark[data-highlight="purple"] { --highlight-background: var(--highlight-background-purple); }
+.niltavi-mindmap .nm-node .nm-comment { color: var(--text-faint); }
 .niltavi-mindmap .nm-task {
   position: relative;
   display: inline-block;
@@ -201,6 +208,6 @@
   text-decoration: var(--checklist-done-decoration);
 }
 /* The accent-filled root keeps its own colors for everything inside it. */
-.niltavi-mindmap .nm-node[data-depth="0"] :is(a, a:hover, code) { color: inherit; }
+.niltavi-mindmap .nm-node[data-depth="0"] :is(a, a:hover, code, .nm-comment) { color: inherit; }
 .niltavi-mindmap .nm-node[data-depth="0"][data-task] { color: var(--text-on-accent); }
 .niltavi-mindmap .nm-node[data-depth="0"] .nm-task { border-color: currentColor; }

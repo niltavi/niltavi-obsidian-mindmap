@@ -92,3 +92,35 @@ test("inline Markdown in a node becomes links, emphasis and code", () => {
     "粗 链接 斜 高亮 删 [[代码]] *字面* snake_case https://a.b/c.");
   assert.deepEqual(inline("`[[代码]]`"), [{ type: "code", text: "[[代码]]" }]);
 });
+
+test("bold and italic nest either way, and comments stay apart", () => {
+  const text = value => ({ type: "text", text: value });
+  const strong = (...children) => ({ type: "strong", children });
+  const em = (...children) => ({ type: "em", children });
+  assert.deepEqual(inline("***粗斜***"), [strong(em(text("粗斜")))]);
+  assert.deepEqual(inline("___粗斜___"), [strong(em(text("粗斜")))]);
+  assert.deepEqual(inline("**粗 _斜_ 粗**"), [strong(text("粗 "), em(text("斜")), text(" 粗"))]);
+  assert.deepEqual(inline("**粗 *斜***"), [strong(text("粗 "), em(text("斜")))]);
+  assert.deepEqual(inline("*斜 **粗** 斜*"), [em(text("斜 "), strong(text("粗")), text(" 斜"))]);
+  assert.deepEqual(inline("***粗** 斜*"), [em(strong(text("粗")), text(" 斜"))]);
+  assert.deepEqual(inline("**粗** 和 *斜*"), [strong(text("粗")), text(" 和 "), em(text("斜"))]);
+  assert.deepEqual(inline("2 * 3 * 4 和 a*b"), [text("2 * 3 * 4 和 a*b")]);
+  assert.deepEqual(inline("前 %%注释 **不加粗**%% 后"),
+    [text("前 "), { type: "comment", text: "%%注释 **不加粗**%%" }, text(" 后")]);
+  assert.deepEqual(inline("`%%代码%%`"), [{ type: "code", text: "%%代码%%" }]);
+});
+
+test("an emoji that opens a highlight colors it and is not shown", () => {
+  const text = value => ({ type: "text", text: value });
+  assert.deepEqual(inline("==🔴红== ==🟦 蓝=="), [
+    { type: "mark", color: "red", children: [text("红")] },
+    text(" "),
+    { type: "mark", color: "blue", children: [text(" 蓝")] }
+  ]);
+  assert.deepEqual(inline("==🟣**紫**=="), [{ type: "mark", color: "purple", children: [{ type: "strong", children: [text("紫")] }] }]);
+  assert.deepEqual(inline("==黄🔴== ==⚫灰=="), [
+    { type: "mark", children: [text("黄🔴")] }, text(" "), { type: "mark", children: [text("⚫灰")] }
+  ]);
+  assert.deepEqual(inline("==🔴红==", false), [{ type: "mark", children: [text("🔴红")] }]);
+  assert.equal(plain(inline("==🟢完成==")), "完成");
+});

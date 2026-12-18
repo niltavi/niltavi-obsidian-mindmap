@@ -36,7 +36,7 @@ Map edits write indentation as Obsidian's editor settings say: a tab per level, 
 
 ## Links, tasks, and formatting
 
-Nodes show their Markdown as the note does: `[[links]]`, `[text](url)` links, bare URLs, **bold**, *italic*, ==highlights==, ~~strikethrough~~, and `code`. Click a link to open it, Cmd/Ctrl-click to open it in a new tab, and hover with Cmd/Ctrl held to preview a note. Links to notes that do not exist yet look faded, as in the note.
+Nodes show their Markdown as the note does: `[[links]]`, `[text](url)` links, bare URLs, **bold**, *italic*, ==highlights== (one that opens with a color emoji, such as `==🔴red==`, takes that color; this needs Obsidian 1.14 or later), ~~strikethrough~~, `code`, and `%%comments%%`, which look faded. Click a link to open it, Cmd/Ctrl-click to open it in a new tab, and hover with Cmd/Ctrl held to preview a note. Links to notes that do not exist yet look faded, as in the note.
 
 Task items (`- [ ] text`, `- [x] text`) show a checkbox. In Live Preview, click it or press Cmd+Enter / Ctrl+Enter on the node to check or uncheck the task in the note. Editing a node shows its Markdown, so you can type `[ ] ` at the start to make it a task or delete it to make it a plain item.
 

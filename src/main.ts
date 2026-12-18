@@ -1181,13 +1181,18 @@ function drawText(label: HTMLElement, text: string, sourcePath: string) {
     label.dataset.task = status;
     label.createSpan({ cls: "nm-task", attr: { "data-task": status, "aria-hidden": "true" } });
   }
-  drawInline(label, inline(body), sourcePath);
+  // Obsidian colors highlights from 1.14 on; before that, a note shows the emoji, and so does the map.
+  highlightColors ??= !!getComputedStyle(document.body).getPropertyValue("--highlight-background-red").trim();
+  drawInline(label, inline(body, highlightColors), sourcePath);
 }
+
+let highlightColors: boolean | undefined;
 
 function drawInline(container: HTMLElement, parts: Inline[], sourcePath: string) {
   for (const part of parts) {
     if (part.type === "text") container.appendText(part.text);
     else if (part.type === "code") container.createEl("code", { text: part.text });
+    else if (part.type === "comment") container.createSpan({ cls: "nm-comment", text: part.text });
     else if (part.type === "link") {
       const link = container.createEl("a", { href: part.target, attr: { draggable: "false", target: "_blank", rel: "noopener nofollow" } });
       if (part.internal) {
@@ -1200,7 +1205,9 @@ function drawInline(container: HTMLElement, parts: Inline[], sourcePath: string)
       }
       drawInline(link, part.children, sourcePath);
     } else {
-      drawInline(container.createEl(part.type === "em" ? "em" : part.type), part.children, sourcePath);
+      const element = container.createEl(part.type);
+      if (part.type === "mark" && part.color) element.dataset.highlight = part.color;
+      drawInline(element, part.children, sourcePath);
     }
   }
 }
